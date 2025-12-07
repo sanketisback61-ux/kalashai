@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>KalashAI</title>
+  <style>
+    :root {
+      --bg: #050509;
+      --panel: rgba(20, 20, 30, 0.75);
+      --glass: rgba(255, 255, 255, 0.06);
+      --accent: #4fa3ff;
+      --glow: 0 0 25px rgba(79, 163, 255, 0.6);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #0b0f1a, #050509);
+      color: #e8eef8;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* Futuristic animated lines */
+    .bg-lines::before, .bg-lines::after {
+      content: "";
+      position: absolute;
+      width: 2px;
+      height: 100%;
+      background: linear-gradient(transparent, rgba(79,163,255,0.6), transparent);
+      animation: move 6s linear infinite;
+    }
+    .bg-lines::after { left: 80%; animation-delay: -3s; }
+    .bg-lines::before { left: 20%; }
+
+    @keyframes move {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(100%); }
+    }
+
+    .app {
+      width: 100%;
+      max-width: 950px;
+      height: 90vh;
+      backdrop-filter: blur(20px);
+      background: var(--panel);
+      border: 1px solid var(--glass);
+      border-radius: 20px;
+      box-shadow: 0 0 35px rgba(0,0,0,0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Futuristic Logo */
+    .logo-area {
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--glass);
+    }
+
+    .logo-svg {
+      width: 50px;
+      height: 50px;
+      filter: drop-shadow(0 0 8px #4fa3ff);
+    }
+
+    .logo-text {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 3px;
+    }
+    .logo-text span { color: var(--accent); text-shadow: var(--glow); }
+
+    .messages {
+      flex: 1;
+      padding: 25px;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+    }
+
+    .msg {
+      max-width: 75%;
+      padding: 14px 18px;
+      margin: 12px 0;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.08);
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+
+    .msg.user {
+      margin-left: auto;
+      background: var(--accent);
+      color: #07101c;
+      font-weight: 600;
+      box-shadow: 0 0 20px rgba(79,163,255,0.6);
+    }
+
+    .input-bar {
+      display: flex;
+      padding: 18px;
+      background: rgba(10, 12, 18, 0.6);
+      border-top: 1px solid var(--glass);
+      gap: 12px;
+    }
+
+    .input-bar input {
+      flex: 1;
+      padding: 14px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.08);
+      color: white;
+      font-size: 15px;
+    }
+
+    .input-bar button {
+      padding: 14px 22px;
+      background: var(--accent);
+      color: #07101c;
+      font-weight: 700;
+      border-radius: 12px;
+      border: none;
+      box-shadow: var(--glow);
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-lines"></div>
+
+  <main class="app">
+    <div class="logo-area">
+      <!-- Futuristic unique SVG logo -->
+      <svg class="logo-svg" viewBox="0 0 100 100">
+        <path d="M10 50 L50 10 L90 50 L50 90 Z" stroke="#4fa3ff" stroke-width="4" fill="none" />
+        <circle cx="50" cy="50" r="22" stroke="#4fa3ff" stroke-width="3" fill="none" />
+        <circle cx="50" cy="50" r="6" fill="#4fa3ff" />
+      </svg>
+      <div class="logo-text">KALASH<span>AI</span></div>
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="input-bar">
+      <input id="input" placeholder="Say something to KalashAI..." />
+      <button onclick="sendMsg()">Send</button>
+    </div>
+  </main>
+
+<script>
+const msgBox = document.getElementById("messages");
+const input = document.getElementById("input");
+
+function addMsg(text, type="bot"){
+  const div = document.createElement("div");
+  div.className = "msg " + type;
+  div.textContent = text;
+  msgBox.appendChild(div);
+  msgBox.scrollTop = msgBox.scrollHeight;
+}
+
+// --- MEMORY SYSTEM ---
+// Local memory + server-side memory storage
+
+let memory = JSON.parse(localStorage.getItem('kalashai_memory') || '[]');
+
+function saveMemory(userMsg, botReply){
+  const entry = { user: userMsg, bot: botReply, time: Date.now() };
+  memory.push(entry);
+  if(memory.length > 25) memory.shift(); // limit memory to last 25 items
+  localStorage.setItem('kalashai_memory', JSON.stringify(memory));
+}
+
+function getMemoryContext(){
+  return memory.map(m => `User: ${m.user}\\nKalashAI: ${m.bot}`).join("\\n");
+}
+
+async function sendMsg(){
+  const txt = input.value.trim();
+  if(!txt) return;
+  addMsg(txt, "user");
+  input.value = "";
+
+  const loader = document.createElement("div");
+  loader.className = "msg bot";
+  loader.textContent = "KalashAI is thinking...";
+  msgBox.appendChild(loader);
+  msgBox.scrollTop = msgBox.scrollHeight;
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: txt,
+        memory: getMemoryContext()
+      })
+    });
+
+    const data = await res.json();
+    loader.remove();
+    addMsg(data.reply || "No response.");
+
+    saveMemory(txt, data.reply);
+
+  } catch (err) {
+    loader.remove();
+    addMsg("Error: " + err.message);
+  }
+}
+</script>
+</body>
+</html>
